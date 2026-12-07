@@ -60,7 +60,7 @@ class PreparationState(StrEnum):
 class SecretResolutionSource(StrEnum):
     """Tracks where a secret or config payload was resolved (never its value)."""
 
-    SECRET_MANAGER = "secret_manager"
+    SECRET_MANAGER = "secret_manager"  # noqa: S105
     ENVIRONMENT = "environment"
     DOTENV = "dotenv"
     DEFAULT = "default"

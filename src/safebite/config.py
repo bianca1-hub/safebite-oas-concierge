@@ -277,7 +277,7 @@ class SafeBiteSettings(BaseModel):
 
     use_secret_manager: bool = False
     secret_manager_fallback_to_env: bool = True
-    google_api_key_secret_id: str | None = "safebite-google-api-key"
+    google_api_key_secret_id: str | None = "safebite-google-api-key"  # noqa: S105
     allergy_profile_secret_id: str | None = None
 
     default_profile_path: Path = Path("data/profiles/sample_birch_ragweed.json")
@@ -391,7 +391,9 @@ def load_settings(
             or "data/catalog/grocery_catalog.json"
         ),
         storage_backend=StorageBackend((_get("STORAGE_BACKEND", "sqlite") or "sqlite").lower()),
-        sqlite_db_path=Path(_get("SQLITE_DB_PATH", "data/safebite.sqlite3") or "data/safebite.sqlite3"),
+        sqlite_db_path=Path(
+            _get("SQLITE_DB_PATH", "data/safebite.sqlite3") or "data/safebite.sqlite3"
+        ),
         firestore_database=_get("FIRESTORE_DATABASE", "(default)") or "(default)",
         weekly_budget_cap_usd=float(_get("WEEKLY_BUDGET_CAP_USD", "120.0") or "120.0"),
         open_meteo_pollen_url=(

@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0.0",
+  "pantry_id": "sample_pantry_birch_ragweed",
+  "is_synthetic": true,
+  "updated_at": "2026-12-01",
+  "items": [
+    {
+      "item_id": "PNT-001",
+      "name": "Organic Rolled Oats",
+      "category": "grains",
+      "quantity": 1.5,
+      "unit": "lb",
+      "low_stock_threshold": 0.5,
+      "expires_on": "2027-06-30",
+      "catalog_sku": "SB-GRN-001",
+      "preparation_state": "dried",
+      "ingredients": ["whole grain rolled oats"]
+    },
+    {
+      "item_id": "PNT-002",
+      "name": "Extra Virgin Olive Oil",
+      "category": "pantry",
+      "quantity": 350.0,
+      "unit": "ml",
+      "low_stock_threshold": 100.0,
+      "expires_on": "2027-09-15",
+      "catalog_sku": "SB-PNT-003",
+      "preparation_state": "processed",
+      "ingredients": ["extra virgin olive oil"]
+    },
+    {
+      "item_id": "PNT-003",
+      "name": "Organic Tri-Color Quinoa",
+      "category": "grains",
+      "quantity": 0.25,
+      "unit": "lb",
+      "low_stock_threshold": 0.5,
+      "expires_on": "2027-04-01",
+      "catalog_sku": "SB-GRN-002",
+      "preparation_state": "dried",
+      "ingredients": ["white quinoa", "red quinoa", "black quinoa"]
+    },
+    {
+      "item_id": "PNT-004",
+      "name": "Organic Garbanzo Beans / Chickpeas",
+      "category": "pantry",
+      "quantity": 2.0,
+      "unit": "can",
+      "low_stock_threshold": 1.0,
+      "expires_on": "2028-01-15",
+      "catalog_sku": "SB-PRT-005",
+      "preparation_state": "cooked",
+      "ingredients": ["cooked chickpeas", "water", "sea salt"]
+    },
+    {
+      "item_id": "PNT-005",
+      "name": "Frozen Wild Blueberries",
+      "category": "produce",
+      "quantity": 12.0,
+      "unit": "oz",
+      "low_stock_threshold": 8.0,
+      "expires_on": "2027-03-20",
+      "catalog_sku": "SB-PRD-002",
+      "preparation_state": "frozen",
+      "ingredients": ["wild blueberries"]
+    },
+    {
+      "item_id": "PNT-006",
+      "name": "Plain 2% Greek Yogurt (Expired Sample)",
+      "category": "dairy",
+      "quantity": 8.0,
+      "unit": "oz",
+      "low_stock_threshold": 6.0,
+      "expires_on": "2026-11-20",
+      "catalog_sku": "SB-DRY-001",
+      "preparation_state": "processed",
+      "ingredients": ["cultured pasteurized milk", "live active cultures"]
+    }
+  ]
+}

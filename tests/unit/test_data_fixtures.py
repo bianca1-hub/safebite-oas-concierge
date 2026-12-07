@@ -62,7 +62,8 @@ def test_synthetic_grocery_catalog_integrity_and_coverage() -> None:
     assert any("peanuts" in item.allergen_tags for item in catalog.items)
     assert any("shellfish" in item.allergen_tags for item in catalog.items)
     assert any(
-        "birch" in item.pollen_cross_reactivity and item.preparation_state == PreparationState.COOKED
+        "birch" in item.pollen_cross_reactivity
+        and item.preparation_state == PreparationState.COOKED
         for item in catalog.items
     )
     assert any("celery" in item.ingredients and item.category == "pantry" for item in catalog.items)
