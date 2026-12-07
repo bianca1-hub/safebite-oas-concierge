@@ -1,0 +1,217 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "sample_birch_ragweed",
+  "is_synthetic": true,
+  "persona_name": "Sample Persona — Jordan Lee (Synthetic)",
+  "location": {
+    "city": "Seattle",
+    "region": "WA",
+    "country_code": "US",
+    "latitude": 47.6062,
+    "longitude": -122.3321,
+    "timezone": "America/Los_Angeles"
+  },
+  "household_size": 2,
+  "weekly_budget_usd": 115.0,
+  "dietary_preferences": [
+    "high-protein",
+    "mediterranean-inspired",
+    "weeknight-under-35-min"
+  ],
+  "disliked_ingredients": [
+    "olives",
+    "anchovies"
+  ],
+  "primary_allergens": [
+    {
+      "allergen_id": "peanuts",
+      "display_name": "Peanuts",
+      "aliases": [
+        "peanut",
+        "peanuts",
+        "peanut butter",
+        "peanut oil",
+        "groundnut",
+        "arachis"
+      ],
+      "severity": "severe",
+      "reaction_type": "systemic",
+      "heat_stable": true,
+      "policy_action": "hard_block",
+      "notes": "Strict zero-tolerance systemic allergen. Never allow raw, roasted, cooked, or trace-formulations."
+    },
+    {
+      "allergen_id": "shellfish",
+      "display_name": "Crustacean Shellfish",
+      "aliases": [
+        "shellfish",
+        "shrimp",
+        "prawns",
+        "crab",
+        "lobster",
+        "crayfish",
+        "langoustine"
+      ],
+      "severity": "severe",
+      "reaction_type": "systemic",
+      "heat_stable": true,
+      "policy_action": "hard_block",
+      "notes": "Strict zero-tolerance systemic allergen. Never allow raw or cooked crustacean shellfish."
+    }
+  ],
+  "pollen_sensitivities": [
+    {
+      "pollen_id": "birch",
+      "display_name": "Birch Tree Pollen",
+      "open_meteo_field": "birch_pollen",
+      "severity": "high",
+      "peak_months": [3, 4, 5, 6]
+    },
+    {
+      "pollen_id": "ragweed",
+      "display_name": "Ragweed Pollen",
+      "open_meteo_field": "ragweed_pollen",
+      "severity": "moderate",
+      "peak_months": [8, 9, 10]
+    }
+  ],
+  "oas_cross_reactivities": [
+    {
+      "food_id": "apple",
+      "aliases": ["apple", "apples", "honeycrisp", "fuji", "gala", "applesauce"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Raw apple triggers itchy throat; baked or pasteurized applesauce may be considered only with explicit user confirmation."
+    },
+    {
+      "food_id": "pear",
+      "aliases": ["pear", "pears", "bartlett", "anjou"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Avoid raw pears; poached/baked pear requires explicit user confirmation."
+    },
+    {
+      "food_id": "peach",
+      "aliases": ["peach", "peaches", "nectarine", "nectarines"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Avoid raw stone fruit; cooked preparation requires explicit user confirmation."
+    },
+    {
+      "food_id": "cherry",
+      "aliases": ["cherry", "cherries"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Avoid raw cherries; thoroughly cooked/compote form requires explicit user confirmation."
+    },
+    {
+      "food_id": "carrot",
+      "aliases": ["carrot", "carrots", "baby carrots"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Raw carrots trigger oral tingling; thoroughly steamed or roasted carrots require explicit user confirmation."
+    },
+    {
+      "food_id": "celery",
+      "aliases": ["celery", "celeriac", "celery seed", "celery salt"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid both raw and cooked celery, including hidden mirepoix in broths and spice blends."
+    },
+    {
+      "food_id": "kiwi",
+      "aliases": ["kiwi", "kiwifruit"],
+      "pollen_trigger": "birch",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid raw and cooked kiwi."
+    },
+    {
+      "food_id": "banana",
+      "aliases": ["banana", "bananas", "plantain"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Raw banana cross-reacts during ragweed season; baked banana requires explicit user confirmation."
+    },
+    {
+      "food_id": "cantaloupe",
+      "aliases": ["cantaloupe", "muskmelon"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid melon varieties linked to ragweed OAS."
+    },
+    {
+      "food_id": "honeydew",
+      "aliases": ["honeydew", "honeydew melon"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid melon varieties linked to ragweed OAS."
+    },
+    {
+      "food_id": "watermelon",
+      "aliases": ["watermelon"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid watermelon due to ragweed OAS cross-reactivity."
+    },
+    {
+      "food_id": "zucchini",
+      "aliases": ["zucchini", "courgette", "summer squash"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "conditional_hitl",
+      "notes": "Avoid raw zucchini ribbons; fully roasted or sauteed zucchini requires explicit user confirmation."
+    },
+    {
+      "food_id": "cucumber",
+      "aliases": ["cucumber", "cucumbers", "gherkin"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid cucumber due to ragweed OAS cross-reactivity."
+    },
+    {
+      "food_id": "chamomile",
+      "aliases": ["chamomile", "camomile", "matricaria"],
+      "pollen_trigger": "ragweed",
+      "raw_policy": "avoid",
+      "cooked_policy": "avoid",
+      "notes": "Avoid chamomile herbal infusions due to Asteraceae/ragweed cross-reactivity."
+    }
+  ],
+  "tolerated_staples": [
+    "blueberries",
+    "strawberries",
+    "baby spinach",
+    "broccoli",
+    "sweet potato",
+    "red bell pepper",
+    "yellow onion",
+    "garlic",
+    "lemon",
+    "rolled oats",
+    "quinoa",
+    "brown rice",
+    "chicken breast",
+    "salmon",
+    "tofu",
+    "eggs",
+    "chickpeas",
+    "greek yogurt",
+    "oat milk",
+    "sunflower seed butter",
+    "olive oil"
+  ],
+  "medical_disclaimer_acknowledged": true,
+  "disclaimer": "Synthetic persona for software testing and demonstration only. SafeBite does not provide medical advice, diagnosis, treatment, or guarantees of food safety. Always consult a qualified allergist."
+}
