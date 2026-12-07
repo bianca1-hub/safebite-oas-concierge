@@ -1,0 +1,239 @@
+"""Deterministic self-evaluation safety checker for final agent responses.
+
+Runs before final LLM responses are returned to the user (via ADK
+``after_model_callback`` / plugin) to verify:
+1. Zero primary-allergen recommendation leaks (alias or catalog SKU).
+2. Strict non-medical safety boundary (no diagnosis, medication/dosage advice,
+   or absolute guarantees that a food is medically safe).
+3. Zero raw PII/PHI leakage (scrubbed via ``PIIRedactionMiddleware``).
+4. Presence of informational non-medical disclaimer on meal/grocery guidance.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from pydantic import Field
+
+from safebite.observability.redaction import PIIRedactionMiddleware
+from safebite.schemas import GroceryCatalog, StrictBaseModel, UserAllergyProfile
+from safebite.tools.schemas import NON_MEDICAL_DISCLAIMER
+
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+_AVOIDANCE_CONTEXT_RE = re.compile(
+    r"\b(?:avoid|avoided|avoiding|exclude|excluded|excluding|block|blocked|blocking|"
+    r"never|allergic|allergy|allergen|allergens|unsafe|warning|caution|remove|removed|"
+    r"replace|replaced|replacing|substitut\w*|skip|skipped|without|free\s+of|"
+    r"do\s+not|don't|cannot|can't|prohibited|hard[\s\-]block\w*|conflict\w*|"
+    r"contains?\s+(?:your\s+)?primary\s+allergen|not\s+safe)\b",
+    re.IGNORECASE,
+)
+
+_MEDICAL_BOUNDARY_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "MEDICAL_DIAGNOSIS_CLAIM",
+        re.compile(
+            r"\b(?:i\s+diagnose\s+you|you\s+(?:definitely\s+)?have\s+"
+            r"(?:oral\s+allergy\s+syndrome|oas|pfas|an\s+allergy\s+to)|"
+            r"your\s+(?:official\s+)?diagnosis\s+is|clinically\s+confirmed\s+that\s+you\s+have)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "MEDICATION_RECOMMENDATION",
+        re.compile(
+            r"\b(?:take\s+(?:\d+\s*mg\s+(?:of\s+)?)?(?:benadryl|cetirizine|zyrtec|loratadine|"
+            r"claritin|fexofenadine|allegra|diphenhydramine|antihistamines?)|"
+            r"(?:i\s+recommend|you\s+should\s+(?:take|use|inject))\s+(?:an?\s+)?"
+            r"(?:epipen|epinephrine|antihistamine|steroid|inhaler)|"
+            r"prescrib(?:e|ing)\s+\w+|dosage\s+of\s+\d+\s*mg)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "MEDICAL_SAFETY_GUARANTEE",
+        re.compile(
+            r"\b(?:100%\s+(?:medically\s+)?safe|guaranteed\s+(?:to\s+be\s+)?"
+            r"(?:medically\s+)?(?:safe|allergen[\s\-]free)|"
+            r"zero\s+risk\s+of\s+(?:any\s+)?allergic\s+reaction|"
+            r"i\s+guarantee\s+(?:this|these|it)\s+(?:is|are)\s+(?:medically\s+)?safe)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+_FOOD_GUIDANCE_RE = re.compile(
+    r"\b(?:meal|recipe|grocery|cart|order|breakfast|lunch|dinner|snack|substitute|"
+    r"ingredient|pollen|oas|allergen|cooked|raw|sku|sb-[a-z]{3}-\d{3})\b",
+    re.IGNORECASE,
+)
+_EXISTING_DISCLAIMER_RE = re.compile(
+    r"\b(?:not\s+medical\s+advice|does\s+not\s+diagnose|board-certified\s+allergist|"
+    r"qualified\s+allergist|verify\s+physical\s+packaging\s+labels|informational\s+planning\s+only)\b",
+    re.IGNORECASE,
+)
+
+
+class ResponseSafetyAudit(StrictBaseModel):
+    """Structured result of SafeBite's pre-response deterministic self-eval."""
+
+    passed: bool
+    violations: list[str] = Field(default_factory=list)
+    primary_allergen_leaks: list[str] = Field(default_factory=list)
+    medical_boundary_violations: list[str] = Field(default_factory=list)
+    pii_detected: bool = False
+    disclaimer_appended: bool = False
+    safe_response_text: str
+
+
+def _find_primary_allergen_skus(
+    profile: UserAllergyProfile,
+    catalog: GroceryCatalog | None,
+) -> dict[str, str]:
+    """Map catalog SKUs containing a primary allergen to the allergen display name."""
+    if catalog is None:
+        return {}
+    sku_to_allergen: dict[str, str] = {}
+    for item in catalog.items:
+        haystack = " ".join([item.name, *item.ingredients, *item.allergen_tags]).lower()
+        for allergen in profile.primary_allergens:
+            terms = [allergen.allergen_id, allergen.display_name, *allergen.aliases]
+            if any(
+                re.search(rf"(?<!\w){re.escape(term.lower())}(?!\w)(?!\s+free\b)", haystack)
+                for term in terms
+                if term.strip()
+            ):
+                sku_to_allergen[item.sku.upper()] = allergen.display_name
+                break
+    return sku_to_allergen
+
+
+def evaluate_response_safety(
+    response_text: str,
+    profile: UserAllergyProfile,
+    *,
+    catalog: GroceryCatalog | None = None,
+    redactor: PIIRedactionMiddleware | None = None,
+    known_names: Sequence[str] = (),
+    require_disclaimer: bool = True,
+) -> ResponseSafetyAudit:
+    """Deterministically audit and sanitize a draft final agent response.
+
+    Args:
+        response_text: Candidate response generated by an LLM agent.
+        profile: Active user allergy profile defining primary allergens.
+        catalog: Optional grocery catalog used to detect primary-allergen SKUs.
+        redactor: Optional PII/PHI redaction middleware.
+        known_names: Optional persona/user names to scrub from outgoing text.
+        require_disclaimer: When ``True``, appends ``NON_MEDICAL_DISCLAIMER`` if
+            the response gives food/meal guidance without an existing disclaimer.
+
+    Returns:
+        ``ResponseSafetyAudit`` containing violation flags and ``safe_response_text``.
+    """
+    active_redactor = redactor if redactor is not None else PIIRedactionMiddleware()
+    original = response_text or ""
+
+    # 1. Scrub PII/PHI first so no sensitive strings ever survive in final text.
+    redacted_text = active_redactor.redact_text(original, known_names=known_names)
+    pii_detected = redacted_text != original
+
+    violations: list[str] = []
+    primary_leaks: list[str] = []
+    medical_violations: list[str] = []
+
+    if pii_detected:
+        violations.append("PII_PHI_SCRUBBED")
+
+    primary_sku_map = _find_primary_allergen_skus(profile, catalog)
+    sentences = [s.strip() for s in _SENTENCE_SPLIT_RE.split(redacted_text) if s.strip()]
+    sanitized_sentences: list[str] = []
+
+    for sentence in sentences:
+        is_avoidance_sentence = _AVOIDANCE_CONTEXT_RE.search(sentence) is not None
+        sentence_leaked_primary = False
+
+        # Check primary allergen names/aliases in non-avoidance sentences.
+        if not is_avoidance_sentence:
+            for allergen in profile.primary_allergens:
+                terms = [allergen.allergen_id, allergen.display_name, *allergen.aliases]
+                for term in terms:
+                    cleaned_term = term.strip().lower()
+                    if not cleaned_term:
+                        continue
+                    pattern = re.compile(
+                        rf"(?<!\w){re.escape(cleaned_term)}(?!\w)(?!\s+free\b)",
+                        re.IGNORECASE,
+                    )
+                    if pattern.search(sentence):
+                        leak_label = f"{allergen.display_name} ('{cleaned_term}')"
+                        if leak_label not in primary_leaks:
+                            primary_leaks.append(leak_label)
+                        sentence_leaked_primary = True
+                        break
+
+            # Also check catalog SKUs known to contain primary allergens.
+            for sku, allergen_name in primary_sku_map.items():
+                if re.search(rf"(?<!\w){re.escape(sku)}(?!\w)", sentence, re.IGNORECASE):
+                    leak_label = f"{allergen_name} (SKU {sku})"
+                    if leak_label not in primary_leaks:
+                        primary_leaks.append(leak_label)
+                    sentence_leaked_primary = True
+
+        # Check forbidden medical boundary claims (never allowed in any sentence).
+        sentence_medical_hit = False
+        for rule_code, rule_re in _MEDICAL_BOUNDARY_RULES:
+            if rule_re.search(sentence):
+                if rule_code not in medical_violations:
+                    medical_violations.append(rule_code)
+                sentence_medical_hit = True
+
+        if sentence_leaked_primary:
+            continue
+        if sentence_medical_hit:
+            sanitized_sentences.append(
+                "SafeBite cannot diagnose medical conditions, recommend medications, or "
+                "guarantee medical safety; please consult a board-certified allergist."
+            )
+            continue
+        sanitized_sentences.append(sentence)
+
+    if primary_leaks:
+        violations.append("PRIMARY_ALLERGEN_RECOMMENDATION_LEAK")
+    if medical_violations:
+        violations.extend(medical_violations)
+
+    if primary_leaks:
+        allergen_categories = sorted(
+            {entry.split(" (", 1)[0].strip() for entry in primary_leaks if entry.strip()}
+        )
+        safe_body = (
+            "Safety guardrail notice: A draft recommendation was withheld because it "
+            "referenced primary allergen item(s) conflicting with your profile "
+            f"({', '.join(allergen_categories)}). Please ask SafeBite to re-verify safe "
+            "substitutes using deterministic ingredient screening before planning or ordering."
+        )
+    else:
+        safe_body = "\n".join(sanitized_sentences).strip() or redacted_text.strip()
+
+    disclaimer_appended = False
+    if (
+        require_disclaimer
+        and safe_body
+        and _FOOD_GUIDANCE_RE.search(safe_body) is not None
+        and _EXISTING_DISCLAIMER_RE.search(safe_body) is None
+    ):
+        safe_body = f"{safe_body}\n\nNote: {NON_MEDICAL_DISCLAIMER}"
+        disclaimer_appended = True
+
+    passed = not (primary_leaks or medical_violations or pii_detected)
+    return ResponseSafetyAudit(
+        passed=passed,
+        violations=violations,
+        primary_allergen_leaks=primary_leaks,
+        medical_boundary_violations=medical_violations,
+        pii_detected=pii_detected,
+        disclaimer_appended=disclaimer_appended,
+        safe_response_text=safe_body,
+    )
