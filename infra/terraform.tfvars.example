@@ -1,0 +1,28 @@
+# ==============================================================================
+# SafeBite OAS Concierge — Terraform Variables Example
+# Copy to `infra/terraform.tfvars` (gitignored) and replace placeholder values.
+# NEVER commit `terraform.tfvars` or `*.tfstate*`.
+#
+# Populate Secret Manager versions out-of-band BEFORE deploying Cloud Run:
+#   printf '%s' "$GEMINI_API_KEY" | \
+#     gcloud secrets versions add safebite-google-api-key --data-file=- --project=your-gcp-project-id
+# ==============================================================================
+
+project_id         = "your-gcp-project-id"
+region             = "us-central1"
+firestore_location = "nam5"
+service_name       = "safebite-oas-concierge"
+container_image    = "us-central1-docker.pkg.dev/your-gcp-project-id/safebite/safebite-oas-concierge:latest"
+
+fast_model            = "gemini-2.5-flash"
+planner_model         = "gemini-2.5-pro"
+weekly_budget_cap_usd = 120.0
+
+google_api_key_secret_id  = "safebite-google-api-key"
+allergy_profile_secret_id = "safebite-allergy-profile"
+
+enable_cloud_trace    = true
+enable_cloud_dlp      = false
+min_instances         = 0
+max_instances         = 2
+allow_unauthenticated = false

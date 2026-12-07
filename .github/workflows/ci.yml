@@ -1,0 +1,97 @@
+name: SafeBite CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, Unit Tests, Golden Evals & Compliance Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --frozen --extra dev
+
+      - name: Lint with Ruff
+        run: uv run ruff check src tests
+
+      - name: Run deterministic unit tests
+        run: uv run pytest -v tests/unit
+
+      - name: Run golden evaluation suite
+        run: uv run pytest -v tests/evals
+
+      - name: Verify permissive licenses (0 AGPL)
+        run: |
+          uv run python -c '
+          import importlib.metadata as md
+          agpl = []
+          for dist in md.distributions():
+              meta = " ".join(filter(None, [
+                  dist.metadata.get("License", ""),
+                  dist.metadata.get("License-Expression", ""),
+                  *(dist.metadata.get_all("Classifier") or []),
+              ]))
+              if "agpl" in meta.lower():
+                  agpl.append((dist.metadata["Name"], meta))
+          assert not agpl, f"Prohibited AGPL dependencies found: {agpl}"
+          print("Dependency license check passed: 0 AGPL packages.")
+          '
+
+      - name: Scan tracked files for leaked secrets or private profiles
+        run: |
+          uv run python -c '
+          import re, subprocess
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          forbidden_paths = [
+              f for f in tracked
+              if f == ".env"
+              or f.endswith(".local.json")
+              or f.endswith(".tfstate")
+              or f.endswith(".tfstate.backup")
+              or f.endswith("/terraform.tfvars")
+              or f == "terraform.tfvars"
+              or f.endswith(".sqlite3")
+              or f.endswith(".db")
+          ]
+          assert not forbidden_paths, f"Forbidden private/state files tracked: {forbidden_paths}"
+
+          patterns = [
+              ("gcp_api_key", re.compile("AI" + "za[0-9A-Za-z_-]{35}")),
+              ("github_token", re.compile("(gh" + "p_|github_" + "pat_)[0-9A-Za-z_]{20,}")),
+              ("private_key_block", re.compile("BEGIN " + "(?:RSA |EC |OPENSSH )?PRIVATE KEY")),
+              ("bearer_sk_key", re.compile("s" + "k-[0-9A-Za-z]{20,}")),
+          ]
+          hits = []
+          for path in tracked:
+              if path.endswith(".lock"):
+                  continue
+              try:
+                  content = open(path, encoding="utf-8").read()
+              except Exception:
+                  continue
+              for rule_name, pattern in patterns:
+                  if pattern.search(content):
+                      hits.append((path, rule_name))
+          assert not hits, f"Potential secret leak detected: {hits}"
+          print(f"Secret scan passed across {len(tracked)} tracked files.")
+          '
